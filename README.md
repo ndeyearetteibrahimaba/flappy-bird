@@ -58,3 +58,4 @@ flappy_bird/
 - **Boutique** : skins (Rouge, Bleu, Or) + thèmes (Nuit, Espace)
 - **Défis** : 3 missions avec récompenses coins/diamonds
 - **Profil** : stats persistantes (meilleur score, total parties, achievements)
+"# flappy-bird" 
