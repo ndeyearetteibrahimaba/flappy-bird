@@ -1,0 +1,257 @@
+' ============================================================
+' DIAGRAMME DE CLASSES
+' ============================================================
+@startuml Classes
+skinparam classAttributeIconSize 0
+
+class User {
+  +id: int
+  +username: str
+  +email: str
+  +password_hash: str
+  --
+  +register(username, email, password): User
+  +login(username, password): User|None
+}
+
+class Profile {
+  +user_id: int
+  +coins: int
+  +diamonds: int
+  +best_score: int
+  +total_games: int
+  +achievements: list
+  --
+  +load()
+  +save()
+  +add_coins(amount)
+  +add_diamonds(amount)
+  +spend_coins(amount): bool
+  +spend_diamonds(amount): bool
+  +update_score(score)
+  +unlock_achievement(key)
+}
+
+class Bird {
+  +x: float
+  +y: float
+  +vel_y: float
+  +angle: float
+  +skin: str
+  +invincible: bool
+  +score_multiplier: int
+  --
+  +jump()
+  +update(slow: bool)
+  +draw(screen)
+  +get_mask(): Rect
+  +activate_invincibility(frames)
+  +activate_slow(frames)
+  +activate_multiplier(mult, frames)
+}
+
+class Pipe {
+  +x: float
+  +top_height: int
+  +bottom_y: int
+  +passed: bool
+  --
+  +move(slow: bool)
+  +draw(screen)
+  +get_rects(): tuple[Rect, Rect]
+  +is_off_screen(): bool
+}
+
+class PowerUp {
+  +x: float
+  +y: float
+  +ptype: str
+  +collected: bool
+  --
+  +update()
+  +draw(screen, font)
+  +get_rect(): Rect
+  +is_off_screen(): bool
+}
+
+class Challenge {
+  +user_id: int
+  +state: dict
+  --
+  +update_progress(key, value): bool
+  +get_all(): list
+}
+
+class Shop {
+  +user_id: int
+  --
+  +get_items(): list
+  +purchase(item_id, profile): tuple
+  +get_owned_skins(): list
+  +get_owned_themes(): list
+}
+
+class GameManager {
+  +state: GameState
+  +bird: Bird
+  +pipes: list[Pipe]
+  +powerups: list[PowerUp]
+  +score_manager: ScoreManager
+  --
+  +start()
+  +pause()
+  +resume()
+  +restart()
+  +handle_jump()
+  +update()
+  +draw(screen, fonts)
+  +get_score(): int
+  +get_pipes_passed(): int
+}
+
+class ScoreManager {
+  +score: int
+  +pipes_passed: int
+  --
+  +reset()
+  +add_point(multiplier)
+  +get_score(): int
+  +draw(screen, font)
+}
+
+class CollisionManager {
+  +{static} check_pipe_collision(bird, pipes): bool
+  +{static} check_ground_collision(bird, ground_y): bool
+  +{static} check_ceiling_collision(bird): bool
+  +{static} check_powerup_collision(bird, powerups): list
+}
+
+User "1" -- "1" Profile
+User "1" -- "*" Challenge
+User "1" -- "1" Shop
+GameManager "1" *-- "1" Bird
+GameManager "1" *-- "*" Pipe
+GameManager "1" *-- "*" PowerUp
+GameManager "1" *-- "1" ScoreManager
+GameManager ..> CollisionManager
+@enduml
+
+' ============================================================
+' DIAGRAMME DE CAS D'UTILISATION
+' ============================================================
+@startuml UseCases
+left to right direction
+actor Joueur
+
+rectangle "Flappy Bird" {
+  usecase "S'inscrire" as UC1
+  usecase "Se connecter" as UC2
+  usecase "Jouer" as UC3
+  usecase "Voir profil" as UC4
+  usecase "Boutique" as UC5
+  usecase "Défis" as UC6
+  usecase "Se déconnecter" as UC7
+  usecase "Collecter power-up" as UC8
+  usecase "Acheter item" as UC9
+}
+
+Joueur --> UC1
+Joueur --> UC2
+Joueur --> UC3
+Joueur --> UC4
+Joueur --> UC5
+Joueur --> UC6
+Joueur --> UC7
+UC3 .> UC8 : <<include>>
+UC5 .> UC9 : <<include>>
+@enduml
+
+' ============================================================
+' DIAGRAMME DE SEQUENCE - Partie complète
+' ============================================================
+@startuml Sequence
+actor Joueur
+participant GameScreen
+participant GameManager
+participant Bird
+participant Pipe
+participant CollisionManager
+participant ScoreManager
+
+Joueur -> GameScreen : SPACE (jump/start)
+GameScreen -> GameManager : handle_jump()
+GameManager -> Bird : jump()
+
+loop Chaque frame
+  GameScreen -> GameManager : update()
+  GameManager -> Bird : update()
+  GameManager -> Pipe : move()
+  GameManager -> CollisionManager : check_pipe_collision(bird, pipes)
+  alt Collision détectée
+    CollisionManager --> GameManager : True
+    GameManager -> GameManager : state = GAME_OVER
+  else Pipe passé
+    GameManager -> ScoreManager : add_point(multiplier)
+  end
+end
+
+GameScreen -> GameManager : draw(screen, fonts)
+@enduml
+
+' ============================================================
+' DIAGRAMME D'ACTIVITE - Flux de jeu
+' ============================================================
+@startuml Activity
+start
+:Lancer l'application;
+:Écran Login;
+if (Connecté ?) then (non)
+  :Inscription;
+  :Login;
+endif
+:Menu Principal;
+:Démarrer partie;
+repeat
+  :Saut oiseau (SPACE);
+  :Mise à jour physique;
+  :Déplacement tuyaux;
+  :Vérification collisions;
+  if (Power-up collecté ?) then (oui)
+    :Activer effet;
+  endif
+repeat while (Collision ?) is (non)
+->oui;
+:Écran Game Over;
+:Sauvegarder score;
+:Attribuer coins;
+:Vérifier défis;
+if (Rejouer ?) then (oui)
+  :Nouvelle partie;
+else (non)
+  :Menu Principal;
+endif
+stop
+@enduml
+
+' ============================================================
+' DIAGRAMME DE DEPLOIEMENT
+' ============================================================
+@startuml Deployment
+node "Machine locale" {
+  component "Python 3.12" {
+    artifact "main.py"
+    artifact "models/"
+    artifact "managers/"
+    artifact "screens/"
+  }
+  component "Pygame 2.5" {
+    artifact "Rendu graphique"
+    artifact "Gestion événements"
+  }
+  database "SQLite" {
+    artifact "flappy.db"
+  }
+}
+"main.py" --> "Rendu graphique"
+"models/" --> "flappy.db"
+@enduml
